@@ -1,0 +1,46 @@
+# Publishes the AIA public campus map as plain files on GitHub Pages (ticket 24).
+# Each morning, after the 5 a.m. Eastern data refresh in Apps Script, this copies the
+# map script and its lists from the Apps Script web app and republishes them.
+# Run it by hand any time from the Actions tab ("Run workflow").
+name: Publish map
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # 6:17 a.m. Eastern (11:17 UTC), after the 5 a.m. refresh
+    - cron: "17 16 * * *"   # 11:17 a.m. Eastern, picks up any code deploys made that morning
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the map files from Apps Script
+        env:
+          EXEC_URL: https://script.google.com/macros/s/AKfycbzK8Yv4kgmJLc67gLqZpCcWD42bkVGhk5TPKnNa0YkKgZxcLWM3mc1nmoKukoaV4a9D_w/exec
+        run: bash scripts/fetch.sh site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
